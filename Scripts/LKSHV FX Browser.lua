@@ -1,8 +1,8 @@
 -- @description LKSHV FX Browser — fast FX browser with plugin images (Lukashev Graphite style)
--- @version 1.13
+-- @version 1.14
 -- @author Ilia Lukashev
 -- @changelog
---   Cards: taller image area, tighter gap above the plugin name
+--   Cards: taller image area (more so on small cards), tighter gap above the plugin name
 --   Fix: "InvisibleButton: Assertion failed" error when the window or the plugin pane gets very narrow or short
 --   Empty sections: the headline wraps and scales to fit the pane
 --   Folders: a minimal set (Dynamics, EQ, Saturation, Reverb, Modulation, Spatial, Guitar, Master) in the sidebar;
@@ -1740,12 +1740,12 @@ local function drawCard(dl, p, x0, y0, cardW, cardH, imgH, t, isSel)
     ImGui.DrawList_AddTextEx(dl, fontHead, 30 * k, x + (w - tw * k) / 2, y + (ih - th * k) / 2, 0xFFFFFF26, ini)
     ImGui.PopFont(ctx)
   end
-  ImGui.DrawList_AddTextEx(dl, font, 14 * k, x + 12 * k, y + ih + 5 * k, C.text, ellipsize(p.base, cardW - 38))
+  ImGui.DrawList_AddTextEx(dl, font, 14 * k, x + 12 * k, y + ih + 4 * k, C.text, ellipsize(p.base, cardW - 38))
   ImGui.PushFont(ctx, fontSmall)
   local sub = ellipsize((p.dev ~= "" and (p.dev .. "  /  ") or "") .. p.fmt .. (p.inst and "i" or ""), cardW - 24)
   ImGui.PopFont(ctx)
-  ImGui.DrawList_AddTextEx(dl, fontSmall, 12 * k, x + 12 * k, y + ih + 22 * k, C.text3, sub)
-  star(dl, x + w - 24 * k, y + ih + 5 * k, favSet[p.name])
+  ImGui.DrawList_AddTextEx(dl, fontSmall, 12 * k, x + 12 * k, y + ih + 20 * k, C.text3, sub)
+  star(dl, x + w - 24 * k, y + ih + 4 * k, favSet[p.name])
   local tg = tagsOf(p.name)
   if #tg > 0 then                                             -- tag chips over the top of the image
     ImGui.PushFont(ctx, fontSmall)
@@ -1769,8 +1769,10 @@ end
 
 local function gridView(w)
   local cardW, cols, gap = gridLayout(w - 4)
-  local imgH = math.floor(cardW * 0.72)
-  local cardH = imgH + 42
+  -- small cards give the image a bigger share (0.84 of the width at 120 px down to 0.72 at 220 px and up)
+  local ratio = 0.84 - 0.12 * math.max(0, math.min(1, (cardW - 120) / 100))
+  local imgH = math.floor(cardW * ratio)
+  local cardH = imgH + 39
   local rows = math.ceil(#results / cols)
   local dl = ImGui.GetWindowDrawList(ctx)
   local deferred = {}
