@@ -1,7 +1,8 @@
 -- @description LKSHV FX Browser — fast FX browser with plugin images (Lukashev Graphite style)
--- @version 1.12
+-- @version 1.13
 -- @author Ilia Lukashev
 -- @changelog
+--   Cards: taller image area, tighter gap above the plugin name
 --   Fix: "InvisibleButton: Assertion failed" error when the window or the plugin pane gets very narrow or short
 --   Empty sections: the headline wraps and scales to fit the pane
 --   Folders: a minimal set (Dynamics, EQ, Saturation, Reverb, Modulation, Spatial, Guitar, Master) in the sidebar;
@@ -1739,12 +1740,12 @@ local function drawCard(dl, p, x0, y0, cardW, cardH, imgH, t, isSel)
     ImGui.DrawList_AddTextEx(dl, fontHead, 30 * k, x + (w - tw * k) / 2, y + (ih - th * k) / 2, 0xFFFFFF26, ini)
     ImGui.PopFont(ctx)
   end
-  ImGui.DrawList_AddTextEx(dl, font, 14 * k, x + 12 * k, y + ih + 9 * k, C.text, ellipsize(p.base, cardW - 38))
+  ImGui.DrawList_AddTextEx(dl, font, 14 * k, x + 12 * k, y + ih + 5 * k, C.text, ellipsize(p.base, cardW - 38))
   ImGui.PushFont(ctx, fontSmall)
   local sub = ellipsize((p.dev ~= "" and (p.dev .. "  /  ") or "") .. p.fmt .. (p.inst and "i" or ""), cardW - 24)
   ImGui.PopFont(ctx)
-  ImGui.DrawList_AddTextEx(dl, fontSmall, 12 * k, x + 12 * k, y + ih + 27 * k, C.text3, sub)
-  star(dl, x + w - 24 * k, y + ih + 9 * k, favSet[p.name])
+  ImGui.DrawList_AddTextEx(dl, fontSmall, 12 * k, x + 12 * k, y + ih + 22 * k, C.text3, sub)
+  star(dl, x + w - 24 * k, y + ih + 5 * k, favSet[p.name])
   local tg = tagsOf(p.name)
   if #tg > 0 then                                             -- tag chips over the top of the image
     ImGui.PushFont(ctx, fontSmall)
@@ -1768,8 +1769,8 @@ end
 
 local function gridView(w)
   local cardW, cols, gap = gridLayout(w - 4)
-  local imgH = math.floor(cardW * 0.62)
-  local cardH = imgH + 48
+  local imgH = math.floor(cardW * 0.72)
+  local cardH = imgH + 42
   local rows = math.ceil(#results / cols)
   local dl = ImGui.GetWindowDrawList(ctx)
   local deferred = {}
@@ -1788,7 +1789,7 @@ local function gridView(w)
         ImGui.InvisibleButton(ctx, "##c" .. i, cardW, cardH)
         if ImGui.IsItemActive(ctx) and ImGui.IsMouseDragging(ctx, 0, 6) then drag = p end
         local hov = ImGui.IsItemHovered(ctx)
-        local onStar = hov and inRect(x + cardW - 30, y + imgH + 3, 28, 26)
+        local onStar = hov and inRect(x + cardW - 30, y + imgH, 28, 24)
         if onStar then ImGui.SetTooltip(ctx, favSet[p.name] and "Remove from favourites" or "Add to favourites") end
         if ImGui.IsItemClicked(ctx, 0) then
           if onStar then toggleFav(p) else clickSelect(i) end
