@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<index version="1" name="Lukashev Tools" commit="569fa107df3d6a645614f511407b167ff202659d">
+<index version="1" name="Lukashev Tools" commit="8fd5f899fbc118867546ee3abd75733defde2381">
   <category name="Effects">
     <reapack name="LG Phosphor Goniometer.jsfx" type="effect" desc="LKSHV Phosphor Scope (goniometer / X-Y / oscilloscope)">
       <version name="1.0" author="Ilia Lukashev" time="2026-11-10T00:20:47Z">
@@ -254,6 +254,32 @@ _stm suffix opens Buss/Group tags
 Dock-style magnify in the brand list
 Donate button]]></changelog>
         <source main="main">https://github.com/ilyalukashev/lukashev-reaper/raw/569fa107df3d6a645614f511407b167ff202659d/Scripts/LKSHV%20FX%20Browser.lua</source>
+      </version>
+      <version name="1.14" author="Ilia Lukashev" time="2026-11-30T19:32:46Z">
+        <changelog><![CDATA[Cards: taller image area (more so on small cards), tighter gap above the plugin name
+Fix: "InvisibleButton: Assertion failed" error when the window or the plugin pane gets very narrow or short
+Empty sections: the headline wraps and scales to fit the pane
+Folders: a minimal set (Dynamics, EQ, Saturation, Reverb, Modulation, Spatial, Guitar, Master) in the sidebar;
+  drag plugins in or right-click a plugin > Folders; right-click a folder > Auto-fill by plugin names
+Donate button opens taplink.cc/lukashevmixing
+Search: clicking or typing in the search field leaves the suggested tag and searches all plugins; pick a brand
+  or category to narrow it; the search clears after a plugin is inserted
+Favourites: click the star on a card or list row (also Cmd+D, or right-click > Add to favourites)
+Merge brands: select several (Cmd/Shift-click), right-click > Merge brands...
+Rename brands (right-click a brand > Rename brand...); names, hidden plugins and tags live in the Data folder
+  and survive rescans, script updates and reinstalls
+Fixes: "(8 out)" / "(mono)" suffixes no longer become brands; list view could not scroll to its last rows;
+  grid rows left a blank strip while scrolling; Settings button pushed off the top bar; hidden formats and
+  favourites of a non-preferred format missing from Hidden / Favourites; empty undo points on failed inserts;
+  arrow keys moved the selection while typing; non-Latin names cut mid-character
+Hide plugin formats per brand (right-click a brand > Formats)
+Sort the plugin list by name, brand or type
+Renamed LG -> LKSHV (settings, tags and images are carried over automatically)
+Tags with track-name matching (follow selected track, Recent for unknown tracks)
+_stm suffix opens Buss/Group tags
+Dock-style magnify in the brand list
+Donate button]]></changelog>
+        <source main="main">https://github.com/ilyalukashev/lukashev-reaper/raw/8fd5f899fbc118867546ee3abd75733defde2381/Scripts/LKSHV%20FX%20Browser.lua</source>
       </version>
     </reapack>
     <reapack name="LKSHV Graphite - Toggle mixer input buttons.lua" type="script" desc="LKSHV Graphite - Toggle mixer input buttons (rec mode / input FX)">
