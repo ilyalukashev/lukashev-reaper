@@ -1,7 +1,8 @@
 @description Lukashev Graphite (REAPER theme)
-@version 49
+@version 50
 @author Ilia Lukashev
 @changelog
+  Track panel declutter: rows only lightly tinted (colour stays in the number strip), wider number strip with horizontal 3-digit numbers, much lighter plate behind name and fader, shorter fader and narrower insert column so Route / FX / pan stay visible next to inserts, smaller envelope lane text and fader
   Mixer: record-mode (IN) and input-FX buttons hidden by default; bring them back with the action "LKSHV Graphite - Toggle mixer input buttons"
   Track panel: mute/solo and the other controls line up in one column regardless of folder indent
   Full custom toolbar icon set (197 icons, 100/150/200%) bundled inside the theme
@@ -25,8 +26,8 @@
   Arrange grid: subtle measure/beat/sub-beat lines
   Mixer insert area ruled with thin lines; TCP FX slots centred vertically
 @provides
-  Lukashev Graphite 49.ReaperThemeZip
+  Lukashev Graphite 50.ReaperThemeZip
 @about
   Minimal, high-res theme based on Default 7 with Apple HIG-inspired colours,
   a light arrange area and flat controls for long, comfortable sessions.
-  After installing: Options > Themes > Lukashev Graphite 49.
+  After installing: Options > Themes > Lukashev Graphite 50.
