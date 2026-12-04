@@ -1,7 +1,8 @@
 -- @description LKSHV FX Browser — fast FX browser with plugin images (Lukashev Graphite style)
--- @version 1.14
+-- @version 1.15
 -- @author Ilia Lukashev
 -- @changelog
+--   Rename plugins: right-click a plugin > Rename plugin... (kept across rescans; search still finds the original name)
 --   Cards: taller image area (more so on small cards), tighter gap above the plugin name
 --   Fix: "InvisibleButton: Assertion failed" error when the window or the plugin pane gets very narrow or short
 --   Empty sections: the headline wraps and scales to fit the pane
@@ -132,6 +133,18 @@ local function saveDevAlias()
   table.sort(t)
   writeList("brandNames", t)
 end
+-- the user's own names for plugins: original "name|developer" key -> shown name (all formats of a plugin share it)
+local plugAlias = { map = {} }
+for _, l in ipairs((loadList("pluginNames"))) do
+  local o, n = l:match("^(.-)\t(.+)$")
+  if o and o ~= "" then plugAlias.map[o] = n end
+end
+function plugAlias.save()
+  local t = {}
+  for o, n in pairs(plugAlias.map) do t[#t + 1] = o .. "\t" .. n end
+  table.sort(t)
+  writeList("pluginNames", t)
+end
 local folders = {}          -- { {name=, set={}, n=} } in user order
 -- default track-name keywords for folders named like common instrument groups
 local KW_PRESETS = {
@@ -221,6 +234,7 @@ local FOLDER_WORDS = {
             .. "spread, haas",
   Modulation = "chorus, flanger, flange, phaser, tremolo, vibrato, rotary, ensemble, modulation, mod, leslie",
 }
+do
 local DEFAULT_FOLDERS = { "Dynamics", "EQ", "Saturation", "Reverb", "Modulation", "Spatial", "Guitar", "Master" }
 if getS("defaultFolders", "0") ~= "1" then
   local added = false
@@ -231,6 +245,7 @@ if getS("defaultFolders", "0") ~= "1" then
   end
   if added then saveFolders() end
   setS("defaultFolders", 1)
+end
 end
 
 -- smart context: pick the folder whose keywords match the selected track (or its parent folder tracks)
@@ -369,13 +384,16 @@ local function scan()
     local odev = dev                                      -- the name REAPER reports: keys and image names stay on it
     dev = devAlias[odev] or odev
     if dev ~= "" then devOrigs[dev] = devOrigs[dev] or {}; devOrigs[dev][odev] = true end
+    local key = base:lower() .. "|" .. odev:lower()
+    local obase = base                                    -- REAPER's name; "base" is what is shown
+    base = plugAlias.map[key] or base
     local p = {
-      name = name, ident = ident, fmt = fmt, inst = inst, base = base, dev = dev,
+      name = name, ident = ident, fmt = fmt, inst = inst, base = base, obase = obase, dev = dev,
       lbase = base:lower(), ldev = dev:lower(),
-      key = base:lower() .. "|" .. odev:lower(),
+      key = key,
       img = sanitize((odev ~= "" and (odev .. " - ") or "") .. base0),   -- variants share one image
     }
-    p.search = (p.lbase .. " " .. p.ldev .. " " .. odev:lower() .. " " .. fmt:lower() .. (inst and " instrument" or ""))
+    p.search = (p.lbase .. " " .. (obase ~= base and (obase:lower() .. " ") or "") .. p.ldev .. " " .. odev:lower() .. " " .. fmt:lower() .. (inst and " instrument" or ""))
     all[#all + 1] = p
     byName[name] = p
     formatsPresent[fmt] = true
@@ -1353,6 +1371,23 @@ local function askRenameDev(dev)
   say(dev .. " -> " .. name)
 end
 
+-- newName == nil gives the plugin its REAPER name back
+function plugAlias.set(p, newName)
+  plugAlias.map[p.key] = (newName and newName ~= p.obase) and newName or nil
+  plugAlias.save()
+  local keep = p.name
+  scan(); scanImages(); dirty = true
+  selectOnly(byName[keep])
+end
+function plugAlias.ask(p)
+  local ok, name = reaper.GetUserInputs("Rename plugin", 1, "Name:,extrawidth=220", p.base)
+  name = ok and name:gsub("^%s+", ""):gsub("%s+$", ""):gsub("[\t\r\n]", " ") or ""
+  if name == "" or name == p.base then return end
+  local old = p.base
+  plugAlias.set(p, name)
+  say(old .. " -> " .. name)
+end
+
 local function askMergeDevs(devs, suggested)
   table.sort(devs, function(a, b) return a:lower() < b:lower() end)
   local ok, name = reaper.GetUserInputs(("Merge %d brands"):format(#devs), 1, "Name of the merged brand:,extrawidth=220", suggested)
@@ -1477,6 +1512,12 @@ local function contextMenu(p)
       local fo = findFolder(cf)
       if fo then removeFromFolder(fo, list) end
       selectOnly(nil)
+    end
+    if not many then
+      if ImGui.MenuItem(ctx, "Rename plugin...") then queue(function() plugAlias.ask(p) end) end
+      if p.obase ~= p.base and ImGui.MenuItem(ctx, "Restore name \"" .. p.obase .. "\"") then
+        queue(function() plugAlias.set(p, nil); say("Name restored") end)
+      end
     end
     ImGui.Separator(ctx)
     if category == "hidden" then
