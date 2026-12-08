@@ -1,7 +1,8 @@
 -- @description LKSHV FX Browser — fast FX browser with plugin images (Lukashev Graphite style)
--- @version 1.15
+-- @version 1.16
 -- @author Ilia Lukashev
 -- @changelog
+--   Follow track: a one-track project, or mst / mstr / master in the project or track name, opens the Master tag
 --   Rename plugins: right-click a plugin > Rename plugin... (kept across rescans; search still finds the original name)
 --   Cards: taller image area (more so on small cards), tighter gap above the plugin name
 --   Fix: "InvisibleButton: Assertion failed" error when the window or the plugin pane gets very narrow or short
@@ -284,6 +285,30 @@ local function matchFolderForName(name)
   return best
 end
 local function matchFolderForTrack(tr)
+  -- mastering session: a one-track project, or "mst" / "mstr" / "master" in the project or track name,
+  -- opens the tag (or folder) called Master
+  local master
+  for _, fo in ipairs(folders) do
+    local n = fo.name:lower():gsub("[^%w]", "")
+    if n == "master" or n == "mastering" or n == "mstr" or n == "mst" then
+      if not master or (master.n == 0 and fo.n > 0) then master = fo end
+    end
+  end
+  if master then
+    local _, tn = reaper.GetTrackName(tr)
+    local hit = reaper.CountTracks(0) == 1
+    if not hit then
+      local pn = select(-1, reaper.GetProjectName(0, "")) or ""
+      for _, src in ipairs({ tostring(pn):gsub("%.[Rr][Pp][Pp]$", ""), tn or "" }) do
+        if type(src) == "string" then
+          for _, tk in ipairs(nameTokens(src)) do
+            if tk == "mst" or tk == "mstr" or tk:sub(1, 6) == "master" then hit = true end
+          end
+        end
+      end
+    end
+    if hit then return master, tn end
+  end
   local depth = 0
   while tr and depth < 8 do
     local _, nm = reaper.GetTrackName(tr)
@@ -2326,11 +2351,14 @@ local function loop()
   local now = reaper.time_precise()
   if S.follow and query == "" and now - ctxCheckT > 0.25 then
     ctxCheckT = now
+    local nTracks = reaper.CountTracks(0)
     local tr = reaper.GetSelectedTrack2(0, 0, true) or reaper.GetLastTouchedTrack()
+    if not tr and nTracks == 1 then tr = reaper.GetTrack(0, 0) end
     local key
     if tr then
       local _, nm = reaper.GetTrackName(tr)
-      key = reaper.GetTrackGUID(tr) .. "|" .. (nm or "")
+      key = reaper.GetTrackGUID(tr) .. "|" .. (nm or "") .. "|" .. (nTracks == 1 and "1" or "n")
+        .. "|" .. tostring(select(-1, reaper.GetProjectName(0, "")))
     end
     if key ~= ctxTrackKey then
       ctxTrackKey = key
