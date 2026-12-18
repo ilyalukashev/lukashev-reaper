@@ -1,7 +1,9 @@
 -- @description LKSHV FX Browser — fast FX browser with plugin images (Lukashev Graphite style)
--- @version 1.16
+-- @version 1.17
 -- @author Ilia Lukashev
 -- @changelog
+--   Dragging a plugin out shows its picture, not just the name
+--   Settings > Touch scrolling: drag the list to scroll (with inertia); press and hold, then drag, to carry a plugin
 --   Follow track: a one-track project, or mst / mstr / master in the project or track name, opens the Master tag
 --   Rename plugins: right-click a plugin > Rename plugin... (kept across rescans; search still finds the original name)
 --   Cards: taller image area (more so on small cards), tighter gap above the plugin name
@@ -82,12 +84,51 @@ local S = {
   sort      = getS("sort", "name"),             -- plugin list order: name | brand | type
   sideW     = tonumber(getS("sideW", "196")) or 196,
   follow    = getS("follow", "1") == "1",
+  touch     = getS("touch", "0") == "1",       -- touch screen: drag the list to scroll, press and hold to drag a plugin
+  ts        = {},                               -- touch-scroll gesture state
 }
 local function saveSettings()
   setS("images", S.images and 1 or 0); setS("thumb", S.thumb); setS("hideDupes", S.hideDupes and 1 or 0)
   setS("openUI", S.openUI and 1 or 0); setS("closeAfter", S.closeAfter and 1 or 0); setS("prefer", S.prefer)
   setS("brandSort", S.brandSort); setS("sideW", math.floor(S.sideW)); setS("follow", S.follow and 1 or 0)
-  setS("sort", S.sort)
+  setS("sort", S.sort); setS("touch", S.touch and 1 or 0)
+end
+-- Touch scrolling, called inside the results pane. A quick drag scrolls the list (with a little inertia);
+-- pressing for a moment before moving picks the plugin up instead, like on any touch screen.
+function S.touchScroll()
+  local ts = S.ts
+  local mx, my = ImGui.GetMousePos(ctx)
+  local now = reaper.time_precise()
+  if ImGui.IsMouseClicked(ctx, 0) and ImGui.IsWindowHovered(ctx, ImGui.HoveredFlags_AllowWhenBlockedByActiveItem) then
+    ts.on, ts.mode, ts.x0, ts.y0, ts.t0, ts.vel = true, nil, mx, my, now, 0
+    ts.scroll0 = ImGui.GetScrollY(ctx)
+    ts.lastY, ts.lastT = my, now
+  end
+  if ts.on and ImGui.IsMouseDown(ctx, 0) then
+    local dx, dy = mx - ts.x0, my - ts.y0
+    if not ts.mode and (math.abs(dx) > 6 or math.abs(dy) > 6) then
+      ts.mode = (now - ts.t0 >= 0.30) and "drag" or "scroll"
+    end
+    if ts.mode == "scroll" then
+      ImGui.SetScrollY(ctx, math.max(0, math.min(ImGui.GetScrollMaxY(ctx), ts.scroll0 - dy)))
+      local dt = now - ts.lastT
+      if dt > 0 then ts.vel = 0.6 * (ts.vel or 0) + 0.4 * ((ts.lastY - my) / dt) end
+      ts.lastY, ts.lastT = my, now
+    end
+  elseif ts.on then
+    ts.on = false
+    if ts.mode ~= "scroll" then ts.vel = 0 end
+    ts.mode = nil
+    ts.lastT = now
+  elseif ts.vel and math.abs(ts.vel) > 20 then               -- coast after the finger lifts
+    local dt = math.min(0.05, now - (ts.lastT or now))
+    ts.lastT = now
+    local y = ImGui.GetScrollY(ctx) + ts.vel * dt
+    local maxY = ImGui.GetScrollMaxY(ctx)
+    if y <= 0 or y >= maxY then ts.vel = 0 end
+    ImGui.SetScrollY(ctx, math.max(0, math.min(maxY, y)))
+    ts.vel = ts.vel * (0.05 ^ dt)
+  end
 end
 
 local DATA_DIR = DATA_ROOT .. "LKSHV FX Browser"
@@ -1855,7 +1896,7 @@ local function gridView(w)
         if c > 0 then ImGui.SameLine(ctx, 0, gap) end
         local x, y = ImGui.GetCursorScreenPos(ctx)
         ImGui.InvisibleButton(ctx, "##c" .. i, cardW, cardH)
-        if ImGui.IsItemActive(ctx) and ImGui.IsMouseDragging(ctx, 0, 6) then drag = p end
+        if ImGui.IsItemActive(ctx) and ImGui.IsMouseDragging(ctx, 0, 6) and (not S.touch or S.ts.mode == "drag") then drag = p end
         local hov = ImGui.IsItemHovered(ctx)
         local onStar = hov and inRect(x + cardW - 30, y + imgH, 28, 24)
         if onStar then ImGui.SetTooltip(ctx, favSet[p.name] and "Remove from favourites" or "Add to favourites") end
@@ -1899,7 +1940,7 @@ local function listView(w)
         end
       end
       if onStar and ImGui.IsItemHovered(ctx) then ImGui.SetTooltip(ctx, favSet[p.name] and "Remove from favourites" or "Add to favourites") end
-      if ImGui.IsItemActive(ctx) and ImGui.IsMouseDragging(ctx, 0, 6) then drag = p end
+      if ImGui.IsItemActive(ctx) and ImGui.IsMouseDragging(ctx, 0, 6) and (not S.touch or S.ts.mode == "drag") then drag = p end
       contextMenu(p)
       if scrollToSel and i == sel then ImGui.SetScrollHereY(ctx, 0.5); scrollToSel = false end
       local x1, y1 = ImGui.GetItemRectMin(ctx)
@@ -2035,6 +2076,8 @@ local function frameUI()
       end
       ImGui.SameLine(ctx); rv, S.openUI = ImGui.Checkbox(ctx, "Open UI after insert", S.openUI); if rv then saveSettings() end
       ImGui.SameLine(ctx); rv, S.closeAfter = ImGui.Checkbox(ctx, "Close after insert", S.closeAfter); if rv then saveSettings() end
+      ImGui.SameLine(ctx); rv, S.touch = ImGui.Checkbox(ctx, "Touch scrolling", S.touch); if rv then saveSettings() end
+      if ImGui.IsItemHovered(ctx) then ImGui.SetTooltip(ctx, "Drag the list to scroll it. Press and hold a plugin for a moment, then drag, to carry it to a track.") end
       ImGui.SameLine(ctx); if ImGui.Button(ctx, "Images folder") then openFolder(IMG_DIR) end
       ImGui.SameLine(ctx)
       local nimg = 0
@@ -2257,6 +2300,7 @@ local function frameUI()
       else
         action = listView(w)
       end
+      if S.touch then S.touchScroll() end
       ImGui.EndChild(ctx)
     end
     ImGui.PopStyleColor(ctx)
@@ -2334,7 +2378,22 @@ local function loop()
     local down = ImGui.IsMouseDown(ctx, 0)
     if reaper.JS_Mouse_GetState then down = (reaper.JS_Mouse_GetState(1) & 1) == 1 end
     if down then
-      if ImGui.BeginTooltip(ctx) then ImGui.Text(ctx, "+ " .. drag.base); ImGui.EndTooltip(ctx) end
+      if ImGui.BeginTooltip(ctx) then                       -- what is being carried: its picture and name
+        local img = S.images and getImage(drag)
+        if img then
+          local ok, iw, ih = pcall(ImGui.Image_GetSize, img)
+          if ok and iw and iw > 0 and ih and ih > 0 then
+            local tw, th = 132, 84
+            local sc = math.max(tw / iw, th / ih)             -- fill, crop to the top of the plugin UI
+            local uw, uh = math.min(1, tw / (iw * sc)), math.min(1, th / (ih * sc))
+            local u0 = (1 - uw) / 2
+            ImGui.Image(ctx, img, tw, th, u0, 0, u0 + uw, uh)
+          end
+        end
+        local more = (msel[drag.name] and nsel > 1) and ("  +" .. (nsel - 1) .. " more") or ""
+        ImGui.Text(ctx, drag.base .. more)
+        ImGui.EndTooltip(ctx)
+      end
     else
       if dropFolder then
         local fo = findFolder(dropFolder)
