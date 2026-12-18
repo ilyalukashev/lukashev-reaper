@@ -1,7 +1,8 @@
 -- @description LKSHV FX Browser — fast FX browser with plugin images (Lukashev Graphite style)
--- @version 1.17.1
+-- @version 1.17.2
 -- @author Ilia Lukashev
 -- @changelog
+--   Touch screens: dragging a plugin out works with a finger (Esc cancels a drag); touch scrolling no longer depends on hover
 --   Dragging a plugin out shows its picture, not just the name
 --   Settings > Touch scrolling: drag the list to scroll (with inertia); press and hold, then drag, to carry a plugin
 --   Follow track: a one-track project, or mst / mstr / master in the project or track name, opens the Master tag
@@ -1842,12 +1843,20 @@ function S.touchScroll()
   local ts = S.ts
   local mx, my = ImGui.GetMousePos(ctx)
   local now = reaper.time_precise()
-  if ImGui.IsMouseClicked(ctx, 0) and ImGui.IsWindowHovered(ctx, ImGui.HoveredFlags_AllowWhenBlockedByActiveItem) then
-    ts.on, ts.mode, ts.x0, ts.y0, ts.t0, ts.vel = true, nil, mx, my, now, 0
-    ts.scroll0 = ImGui.GetScrollY(ctx)
-    ts.lastY, ts.lastT = my, now
+  local isDown = ImGui.IsMouseDown(ctx, 0)
+  if isDown and not ts.pressed then                           -- a new press: is it on this pane?
+    -- (tested against the pane's rectangle, not ImGui's hover state: a finger has no hover, so that can be stale)
+    local wx, wy = ImGui.GetWindowPos(ctx)
+    local ww, wh = ImGui.GetWindowSize(ctx)
+    if mx >= wx and mx < wx + ww and my >= wy and my < wy + wh
+       and not ImGui.IsPopupOpen(ctx, "", ImGui.PopupFlags_AnyPopupId | ImGui.PopupFlags_AnyPopupLevel) then
+      ts.on, ts.mode, ts.x0, ts.y0, ts.t0, ts.vel = true, nil, mx, my, now, 0
+      ts.scroll0 = ImGui.GetScrollY(ctx)
+      ts.lastY, ts.lastT = my, now
+    end
   end
-  if ts.on and ImGui.IsMouseDown(ctx, 0) then
+  ts.pressed = isDown
+  if ts.on and isDown then
     local dx, dy = mx - ts.x0, my - ts.y0
     if not ts.mode and (math.abs(dx) > 6 or math.abs(dy) > 6) then
       ts.mode = (now - ts.t0 >= 0.30) and "drag" or "scroll"
@@ -2362,6 +2371,13 @@ end
 
 local function dropAtMouse(p)
   local mx, my = reaper.GetMousePosition()
+  if S.touch and ImGui.PointConvertNative then               -- a finger does not move the system pointer:
+    local ix, iy = ImGui.GetMousePos(ctx)                    -- take the place where the touch ended instead
+    if ix and math.abs(ix) < 1e7 then
+      local ok, nx, ny = pcall(ImGui.PointConvertNative, ctx, ix, iy, true)
+      if ok and nx then mx, my = math.floor(nx + 0.5), math.floor(ny + 0.5) end
+    end
+  end
   local item, take = reaper.GetItemFromPoint(mx, my, true)
   if item and take then return insertTo(p, nil, take) end
   local tr = reaper.GetTrackFromPoint(mx, my)
@@ -2374,9 +2390,11 @@ local function loop()
   loadsThisFrame = 0
   releaseGraveyard()
   local keep = frameUI()
+  if drag and ImGui.IsKeyPressed(ctx, ImGui.Key_Escape) then drag = nil end
   if drag then
     local down = ImGui.IsMouseDown(ctx, 0)
-    if reaper.JS_Mouse_GetState then down = (reaper.JS_Mouse_GetState(1) & 1) == 1 end
+    -- the system button state does not include a finger on a touch screen, so either source counts as "held"
+    if reaper.JS_Mouse_GetState then down = down or (reaper.JS_Mouse_GetState(1) & 1) == 1 end
     if down then
       if ImGui.BeginTooltip(ctx) then                       -- what is being carried: its picture and name
         local img = S.images and getImage(drag)
