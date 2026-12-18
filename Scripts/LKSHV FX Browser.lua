@@ -1,5 +1,5 @@
 -- @description LKSHV FX Browser — fast FX browser with plugin images (Lukashev Graphite style)
--- @version 1.17
+-- @version 1.17.1
 -- @author Ilia Lukashev
 -- @changelog
 --   Dragging a plugin out shows its picture, not just the name
@@ -93,44 +93,6 @@ local function saveSettings()
   setS("brandSort", S.brandSort); setS("sideW", math.floor(S.sideW)); setS("follow", S.follow and 1 or 0)
   setS("sort", S.sort); setS("touch", S.touch and 1 or 0)
 end
--- Touch scrolling, called inside the results pane. A quick drag scrolls the list (with a little inertia);
--- pressing for a moment before moving picks the plugin up instead, like on any touch screen.
-function S.touchScroll()
-  local ts = S.ts
-  local mx, my = ImGui.GetMousePos(ctx)
-  local now = reaper.time_precise()
-  if ImGui.IsMouseClicked(ctx, 0) and ImGui.IsWindowHovered(ctx, ImGui.HoveredFlags_AllowWhenBlockedByActiveItem) then
-    ts.on, ts.mode, ts.x0, ts.y0, ts.t0, ts.vel = true, nil, mx, my, now, 0
-    ts.scroll0 = ImGui.GetScrollY(ctx)
-    ts.lastY, ts.lastT = my, now
-  end
-  if ts.on and ImGui.IsMouseDown(ctx, 0) then
-    local dx, dy = mx - ts.x0, my - ts.y0
-    if not ts.mode and (math.abs(dx) > 6 or math.abs(dy) > 6) then
-      ts.mode = (now - ts.t0 >= 0.30) and "drag" or "scroll"
-    end
-    if ts.mode == "scroll" then
-      ImGui.SetScrollY(ctx, math.max(0, math.min(ImGui.GetScrollMaxY(ctx), ts.scroll0 - dy)))
-      local dt = now - ts.lastT
-      if dt > 0 then ts.vel = 0.6 * (ts.vel or 0) + 0.4 * ((ts.lastY - my) / dt) end
-      ts.lastY, ts.lastT = my, now
-    end
-  elseif ts.on then
-    ts.on = false
-    if ts.mode ~= "scroll" then ts.vel = 0 end
-    ts.mode = nil
-    ts.lastT = now
-  elseif ts.vel and math.abs(ts.vel) > 20 then               -- coast after the finger lifts
-    local dt = math.min(0.05, now - (ts.lastT or now))
-    ts.lastT = now
-    local y = ImGui.GetScrollY(ctx) + ts.vel * dt
-    local maxY = ImGui.GetScrollMaxY(ctx)
-    if y <= 0 or y >= maxY then ts.vel = 0 end
-    ImGui.SetScrollY(ctx, math.max(0, math.min(maxY, y)))
-    ts.vel = ts.vel * (0.05 ^ dt)
-  end
-end
-
 local DATA_DIR = DATA_ROOT .. "LKSHV FX Browser"
 local function listPath(k) return DATA_DIR .. SEP .. k .. ".txt" end
 
@@ -1872,6 +1834,44 @@ local function drawCard(dl, p, x0, y0, cardW, cardH, imgH, t, isSel)
   end
   if isSel then ImGui.DrawList_AddRect(dl, x, y, x + w, y + h, C.accent, 12, 0, 2)
   else ImGui.DrawList_AddRect(dl, x, y, x + w, y + h, C.edge, 12, 0, 1) end
+end
+
+-- Touch scrolling, called inside the results pane. A quick drag scrolls the list (with a little inertia);
+-- pressing for a moment before moving picks the plugin up instead, like on any touch screen.
+function S.touchScroll()
+  local ts = S.ts
+  local mx, my = ImGui.GetMousePos(ctx)
+  local now = reaper.time_precise()
+  if ImGui.IsMouseClicked(ctx, 0) and ImGui.IsWindowHovered(ctx, ImGui.HoveredFlags_AllowWhenBlockedByActiveItem) then
+    ts.on, ts.mode, ts.x0, ts.y0, ts.t0, ts.vel = true, nil, mx, my, now, 0
+    ts.scroll0 = ImGui.GetScrollY(ctx)
+    ts.lastY, ts.lastT = my, now
+  end
+  if ts.on and ImGui.IsMouseDown(ctx, 0) then
+    local dx, dy = mx - ts.x0, my - ts.y0
+    if not ts.mode and (math.abs(dx) > 6 or math.abs(dy) > 6) then
+      ts.mode = (now - ts.t0 >= 0.30) and "drag" or "scroll"
+    end
+    if ts.mode == "scroll" then
+      ImGui.SetScrollY(ctx, math.max(0, math.min(ImGui.GetScrollMaxY(ctx), ts.scroll0 - dy)))
+      local dt = now - ts.lastT
+      if dt > 0 then ts.vel = 0.6 * (ts.vel or 0) + 0.4 * ((ts.lastY - my) / dt) end
+      ts.lastY, ts.lastT = my, now
+    end
+  elseif ts.on then
+    ts.on = false
+    if ts.mode ~= "scroll" then ts.vel = 0 end
+    ts.mode = nil
+    ts.lastT = now
+  elseif ts.vel and math.abs(ts.vel) > 20 then               -- coast after the finger lifts
+    local dt = math.min(0.05, now - (ts.lastT or now))
+    ts.lastT = now
+    local y = ImGui.GetScrollY(ctx) + ts.vel * dt
+    local maxY = ImGui.GetScrollMaxY(ctx)
+    if y <= 0 or y >= maxY then ts.vel = 0 end
+    ImGui.SetScrollY(ctx, math.max(0, math.min(maxY, y)))
+    ts.vel = ts.vel * (0.05 ^ dt)
+  end
 end
 
 local function gridView(w)
